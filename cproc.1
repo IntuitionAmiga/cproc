@@ -62,6 +62,37 @@ This option requires an engine that supports the new instructions.
 Use
 .Fl mno-signed-loads
 to restore the default code generation.
+.It Fl fwiden-ub
+.It Fl fno-widen-ub
+For the IE64 target, let the code generator widen loop counters and fold
+sign extensions across signed
+.Vt int
+additions, subtractions and multiplications.
+This relies on the C rule that signed overflow is undefined, so code that
+needs signed wrap-around must use
+.Fl fno-widen-ub
+or unsigned arithmetic.
+.Nm
+marks only these signed operations.
+Unsigned operations and casts are never marked.
+.Fl fwiden-ub
+is the default.
+.It Fl fmagic-div
+.It Fl fno-magic-div
+For the IE64 target, replace the division of a 32-bit value by a constant
+with a multiplication and shifts.
+By default only unsigned quotients with a short sequence use it, because
+they were measured faster on the JIT host.
+.Fl fmagic-div
+also converts signed quotients, remainders, powers of two, negative
+divisors and long sequences.
+The divisors 1, \-1 and INT_MIN, unsigned divisors above INT_MAX and all
+.Vt long
+divisions keep the division instructions.
+.Fl fmagic-div
+costs guest instructions and is faster only where the host divide is slow.
+.Fl fno-magic-div
+keeps the division instructions everywhere.
 .It Fl o Ar output
 Write the output to
 .Ar output .

@@ -377,6 +377,7 @@ main(int argc, char *argv[])
 	enum stage last = LINK;
 	enum filetype filetype = 0;
 	bool signedloads = false, fpext = false, fma = false;
+	char *widenub = NULL, *magicdiv = NULL;
 	char *arg, *end, *output = NULL, *arch, *qbearch;
 	struct array inputs = {0}, *cmd;
 	struct input *input;
@@ -462,6 +463,14 @@ ignore:
 			if (strcmp(qbearch, "ie64") != 0)
 				usage("option '%s' needs the IE64 target", arg);
 			fma = arg[2] == 'f';
+		} else if (strcmp(arg, "-fwiden-ub") == 0 || strcmp(arg, "-fno-widen-ub") == 0) {
+			if (strcmp(qbearch, "ie64") != 0)
+				usage("option '%s' needs the IE64 target", arg);
+			widenub = arg;
+		} else if (strcmp(arg, "-fmagic-div") == 0 || strcmp(arg, "-fno-magic-div") == 0) {
+			if (strcmp(qbearch, "ie64") != 0)
+				usage("option '%s' needs the IE64 target", arg);
+			magicdiv = arg;
 		} else if (strcmp(arg, "-emit-qbe") == 0) {
 			if (last > COMPILE)
 				last = COMPILE;
@@ -611,6 +620,10 @@ ignore:
 	}
 	if (signedloads)
 		arrayaddptr(&stages[CODEGEN].cmd, "-msigned-loads");
+	if (widenub)
+		arrayaddptr(&stages[CODEGEN].cmd, widenub);
+	if (magicdiv)
+		arrayaddptr(&stages[CODEGEN].cmd, magicdiv);
 
 	for (i = 0; i < countof(stages); ++i)
 		stages[i].cmdbase = stages[i].cmd.len;

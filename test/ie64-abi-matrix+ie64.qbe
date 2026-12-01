@@ -134,13 +134,13 @@ function l $vararg_matrix(l %.1, d %.3, :small.1 %.5, ...) {
 	%.23 =w loadw %.2
 	%.24 =d loadd %.4
 	%.25 =w ceqd %.24, d_2
-	%.26 =w add %.23, %.25
+	%.26 =w add %.23, %.25 #!3
 	%.27 =l add %.5, 0
 	%.28 =w loadw %.27
-	%.29 =w add %.26, %.28
+	%.29 =w add %.26, %.28 #!3
 	%.30 =l add %.7, 0
 	%.31 =w loadw %.30
-	%.32 =w add %.29, %.31
+	%.32 =w add %.29, %.31 #!3
 	%.33 =l extsw %.32
 	%.34 =l loadl %.9
 	%.35 =l add %.33, %.34

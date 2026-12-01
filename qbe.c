@@ -232,7 +232,7 @@ endunit(void)
 		closeseg();
 }
 
-enum memtype { MEM_UNKNOWN, MEM_SHORT, MEM_INT };
+enum memtype { MEM_UNKNOWN, MEM_SHORT, MEM_INT, MEM_NOWRAP };
 
 struct lvalue {
 	struct value *addr;
@@ -605,6 +605,25 @@ static struct value *
 funcinst(struct func *f, int op, int class, struct value *arg0, struct value *arg1)
 {
 	return funcinstmem(f, op, class, arg0, arg1, MEM_UNKNOWN);
+}
+
+/* A signed int add, subtract or multiply: C leaves its overflow undefined.
+ * The IE64 back end uses the mark to widen loop counters. */
+static struct value *
+funcinstint(struct func *f, int op, int class, struct value *arg0,
+    struct value *arg1, struct type *t)
+{
+	struct value *v;
+	struct inst **last;
+
+	v = funcinst(f, op, class, arg0, arg1);
+	if (isie64() && class == 'w' && t->kind == TYPEINT
+	&& (t->prop & PROPINT) && t->u.arith.issigned && t->size == 4
+	&& (op == IADD || op == ISUB || op == IMUL)) {
+		last = (struct inst **)((char *)f->end->insts.val + f->end->insts.len);
+		(*--last)->memtype = MEM_NOWRAP;
+	}
+	return v;
 }
 
 static struct value *
@@ -1288,7 +1307,7 @@ funcexpr(struct func *f, struct expr *e)
 			return e->u.incdec.post ? l : v;
 		}
 		l = funcload(f, e->base->type, e->base->qual, lval);
-		v = funcinst(f, e->op == TINC ? IADD : ISUB, qbetype(t).base, l, r);
+		v = funcinstint(f, e->op == TINC ? IADD : ISUB, qbetype(t).base, l, r, t);
 		v = funcstore(f, e->type, e->qual, lval, v);
 		return e->u.incdec.post ? l : v;
 	case EXPRCALL:
@@ -1475,7 +1494,7 @@ funcexpr(struct func *f, struct expr *e)
 		}
 		if (op == INONE)
 			fatal("internal error; unimplemented binary expression");
-		v = funcinst(f, op, qbetype(e->type).base, l, r);
+		v = funcinstint(f, op, qbetype(e->type).base, l, r, e->type);
 		if (t->kind == TYPEBITINT)
 			v = funcbits(f, t, v, (struct bitfield){0});
 		return v;
