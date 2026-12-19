@@ -181,10 +181,11 @@ exprconvert(struct expr *e, struct type *t)
 static bool
 nullpointer(struct expr *e)
 {
-	if (e->kind != EXPRCONST)
-		return false;
+	/* Every value of type nullptr_t is null, also that of an object. */
 	if (e->type->kind == TYPENULLPTR)
 		return true;
+	if (e->kind != EXPRCONST)
+		return false;
 	if (!(e->type->prop & PROPINT) && (e->type->kind != TYPEPOINTER || e->type->base != &typevoid))
 		return false;
 	return e->u.constant.u == 0;
@@ -309,6 +310,12 @@ mkbinaryexpr(struct location *loc, enum tokenkind op, struct expr *l, struct exp
 			commonreal(&l, &r);
 			break;
 		}
+		if ((l->type->kind == TYPENULLPTR || r->type->kind == TYPENULLPTR)
+		&& nullpointer(eval(l)) && nullpointer(eval(r))) {
+			l = exprconvert(l, mkpointertype(&typevoid, QUALNONE));
+			r = exprconvert(r, l->type);
+			break;
+		}
 		if (l->type->kind != TYPEPOINTER)
 			e = l, l = r, r = e;
 		if (l->type->kind != TYPEPOINTER)
@@ -347,6 +354,8 @@ mkbinaryexpr(struct location *loc, enum tokenkind op, struct expr *l, struct exp
 	case TBOR:
 	case TXOR:
 	case TBAND:
+		if (!(lp & PROPINT) || !(rp & PROPINT))
+			error(loc, "operands to '%s' operator must be integer", tokenstr(op));
 		t = commonreal(&l, &r);
 		break;
 	case TADD:
@@ -1318,6 +1327,8 @@ mkincdecexpr(enum tokenkind op, struct expr *base, bool post)
 		error(&tok.loc, "operand of '%s' operator must be an lvalue", tokenstr(op));
 	if (base->qual & QUALCONST)
 		error(&tok.loc, "operand of '%s' operator is const qualified", tokenstr(op));
+	if (!(base->type->prop & PROPARITH) && base->type->kind != TYPEPOINTER)
+		error(&tok.loc, "operand of '%s' operator must have arithmetic or pointer type", tokenstr(op));
 	e = mkexpr(EXPRINCDEC, base->type, base);
 	e->op = op;
 	e->u.incdec.post = post;
@@ -1552,10 +1563,9 @@ castexpr(struct scope *s)
 	struct type *t, *ct;
 	struct decl *d;
 	enum typequal tq;
-	struct expr *r, *e, **end, *toeval;
+	struct expr *r, *e, *c, **end, *toeval;
 	enum tokenkind compoundsc;
 
-	ct = NULL;
 	end = &r;
 	while (consume(TLPAREN)) {
 		compoundsc = TNONE;
@@ -1608,18 +1618,30 @@ castexpr(struct scope *s)
 			error(&tok.loc, "storage class is only valid on a compound literal");
 		if (t != &typevoid && !(t->prop & PROPSCALAR))
 			error(&tok.loc, "cast type must be scalar");
+		if (t != &typevoid && t->incomplete)
+			error(&tok.loc, "cast type must be complete");
 		e = mkexpr(EXPRCAST, t, NULL);
 		e->toeval = toeval;
 		*end = e;
 		end = &e->base;
-		ct = t;
 	}
 	e = unaryexpr(s);
 
 done:
-	if (ct && ct != &typevoid && !(e->type->prop & PROPSCALAR))
-		error(&tok.loc, "cast operand must have scalar type");
 	*end = e;
+	/* Each cast of a chain, from the outermost. */
+	for (c = r; c != e; c = c->base) {
+		ct = c->type;
+		if (ct == &typevoid)
+			continue;
+		t = c->base->type;
+		if (!(t->prop & PROPSCALAR))
+			error(&tok.loc, "cast operand must have scalar type");
+		if (t->kind == TYPENULLPTR && ct->prop & PROPARITH && ct->kind != TYPEBOOL)
+			error(&tok.loc, "cast of nullptr_t must be to void, bool, or pointer type");
+		if (ct->kind == TYPENULLPTR && !nullpointer(eval(c->base)))
+			error(&tok.loc, "cast to nullptr_t must be from nullptr_t or a null pointer constant");
+	}
 	return r;
 }
 

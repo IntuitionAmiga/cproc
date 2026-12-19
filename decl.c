@@ -262,7 +262,8 @@ tagspec(struct scope *s)
 					et = typehasint(&typeint, value, e->type->u.arith.issigned) ? &typeint : e->type;
 				else if (!typehasint(et, value, e->type->u.arith.issigned))
 					goto invalid;
-			} else if (value == 0 && !et->u.arith.issigned || value == 1ull << 63 && et->u.arith.issigned) {
+			} else if (enumconsts && (value == 0 && !et->u.arith.issigned || value == 1ull << 63 && et->u.arith.issigned)) {
+				/* The value before this one was the largest of its type. */
 				error(&tok.loc, "no %ssigned integer type can represent enumerator value", et->u.arith.issigned ? "" : "un");
 			} else if (!typehasint(et, value, et->u.arith.issigned)) {
 				if (t->base) {

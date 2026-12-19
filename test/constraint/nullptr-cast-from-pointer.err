@@ -1,0 +1,1 @@
+error: cast to nullptr_t must be from nullptr_t or a null pointer constant

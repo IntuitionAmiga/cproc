@@ -1,0 +1,28 @@
+export data $a = align 4 { w 1, }
+export data $b = align 4 { w 0, }
+export data $c = align 4 { w 1, }
+export data $d = align 4 { w 1, }
+export
+function w $f(w %.1) {
+@start.1
+	%.2 =l alloc4 4
+	storew %.1, %.2
+@body.2
+	%.3 =w loadw %.2
+	jmp @switch_cond.3
+@switch_case.5
+	ret 7
+@switch_cond.3
+	%.4 =w ceqw %.3, 1
+	jnz %.4, @switch_case.5, @switch_ne.6
+@switch_ne.6
+	%.5 =w cultw %.3, 1
+	jnz %.5, @switch_lt.7, @switch_gt.8
+@switch_lt.7
+	jmp @switch_join.4
+@switch_gt.8
+	jmp @switch_join.4
+@switch_join.4
+	ret 0
+}
+export data $e = align 4 { z 4 }

@@ -1,0 +1,65 @@
+export
+function l $f(l %.1, l %.3) {
+@start.1
+	%.2 =l alloc4 4
+	storew %.1, %.2
+	%.4 =l alloc8 8
+	storel %.3, %.4
+	%.5 =l alloc8 8
+	%.6 =l alloc8 8
+@body.2
+	%.7 =w cnel 0, 0
+	jnz %.7, @if_true.3, @if_false.4
+@if_true.3
+	%.8 =l extsw 1
+	ret %.8
+@if_false.4
+	%.9 =l loadl %.4
+	%.10 =w ceql %.9, 0
+	jnz %.10, @if_true.5, @logic_or.7
+@logic_or.7
+	%.11 =l loadl %.4
+	%.12 =w cnel %.11, 0
+	jnz %.12, @if_true.5, @if_false.6
+@if_true.5
+	%.13 =w loadw %.2
+	jnz %.13, @cond_true.8, @cond_false.9
+@cond_true.8
+	%.14 =l loadl %.4
+	jmp @cond_join.10
+@cond_false.9
+@cond_join.10
+	%.15 =l phi @cond_true.8 %.14, @cond_false.9 0
+	storel %.15, %.6
+	jmp @if_join.11
+@if_false.6
+	%.16 =w loadw %.2
+	jnz %.16, @cond_true.12, @cond_false.13
+@cond_true.12
+	jmp @cond_join.14
+@cond_false.13
+	%.17 =l loadl %.4
+@cond_join.14
+	%.18 =l phi @cond_true.12 0, @cond_false.13 %.17
+	storel %.18, %.6
+@if_join.11
+	storel 0, %.4
+	%.19 =l call extern $arg(l 0)
+	%.20 =w ceql %.19, 0
+	jnz %.20, @logic_and.19, @logic_false.16
+@logic_and.19
+	%.21 =l loadl %.6
+	%.22 =l loadl %.4
+	%.23 =w ceql %.21, %.22
+	jnz %.23, @logic_and.18, @logic_false.16
+@logic_and.18
+	%.24 =w ceql 0, 0
+	jnz %.24, @logic_true.15, @logic_false.16
+@logic_true.15
+	jmp @logic_join.17
+@logic_false.16
+@logic_join.17
+	%.25 =w phi @logic_true.15 1, @logic_false.16 0
+	%.26 =l extsw %.25
+	ret %.26
+}

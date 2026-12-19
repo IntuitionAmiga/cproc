@@ -32,6 +32,29 @@ cast(struct expr *expr)
 	}
 }
 
+static bool
+istrue(struct expr *e)
+{
+	if (e->type->prop & PROPFLOAT)
+		return e->u.constant.f != 0;
+	return e->u.constant.u != 0;
+}
+
+/* An address that cannot be null: an object or a function, or an offset
+ * from one. A weak symbol can be missing, and then its address is null. */
+static bool
+isaddress(struct expr *e)
+{
+	struct decl *d;
+
+	if (e->kind == EXPRBINARY)
+		return e->op == TADD && e->u.binary.r->kind == EXPRCONST && isaddress(e->u.binary.l);
+	if (e->kind != EXPRUNARY || e->op != TBAND || e->base->kind != EXPRIDENT)
+		return false;
+	d = e->base->u.ident.decl;
+	return (d->kind == DECLOBJECT || d->kind == DECLFUNC) && !d->weak;
+}
+
 static void
 unary(struct expr *expr, enum tokenkind op, struct expr *l)
 {
@@ -158,7 +181,10 @@ eval(struct expr *expr)
 		l = eval(expr->base);
 		if (l->kind == EXPRCONST) {
 			expr->kind = EXPRCONST;
-			if (l->type->prop & PROPINT && t->prop & PROPFLOAT) {
+			if (t->kind == TYPEBOOL || t->kind == TYPEENUM && t->base->kind == TYPEBOOL) {
+				/* Not a truncation: each value but zero is true. */
+				expr->u.constant.u = istrue(l);
+			} else if (l->type->prop & PROPINT && t->prop & PROPFLOAT) {
 				if (l->type->u.arith.issigned)
 					expr->u.constant.f = l->u.constant.i;
 				else
@@ -211,13 +237,32 @@ eval(struct expr *expr)
 			}
 			break;
 		case TLOR:
-			if (l->kind != EXPRCONST)
-				break;
-			return l->u.constant.u ? l : r;
 		case TLAND:
-			if (l->kind != EXPRCONST)
+			if (l->kind != EXPRCONST && !isaddress(l))
 				break;
-			return l->u.constant.u ? r : l;
+			/* The result is 0 or 1 with type int, not an operand. */
+			if ((l->kind != EXPRCONST || istrue(l)) == (expr->op == TLOR)) {
+				expr->u.constant.u = expr->op == TLOR;
+			} else {
+				if (r->kind != EXPRCONST && !isaddress(r))
+					break;
+				expr->u.constant.u = r->kind != EXPRCONST || istrue(r);
+			}
+			expr->kind = EXPRCONST;
+			break;
+		case TDIV:
+		case TMOD:
+			if (l->kind != EXPRCONST || r->kind != EXPRCONST)
+				break;
+			/* These have no value, and would trap in the compiler. */
+			if (l->type->prop & PROPINT) {
+				if (r->u.constant.u == 0)
+					break;
+				if (l->type->u.arith.issigned && l->u.constant.u == 1ull << 63 && r->u.constant.u == -1ull)
+					break;
+			}
+			binary(expr, expr->op, l, r);
+			break;
 		default:
 			if (l->kind != EXPRCONST || r->kind != EXPRCONST)
 				break;

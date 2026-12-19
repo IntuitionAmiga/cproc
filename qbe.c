@@ -654,15 +654,15 @@ convert(struct func *f, struct type *dst, struct type *src, struct value *l)
 
 	if (src == dst)
 		return l;
-	if (src->kind == TYPEPOINTER)
+	if (src->kind == TYPEPOINTER || src->kind == TYPENULLPTR)
 		src = &typeulong;
-	if (dst->kind == TYPEPOINTER)
+	if (dst->kind == TYPEPOINTER || dst->kind == TYPENULLPTR)
 		dst = &typeulong;
 	if (dst->kind == TYPEVOID)
 		return NULL;
 	if (!(src->prop & PROPREAL) || !(dst->prop & PROPREAL))
 		fatal("internal error; unsupported conversion");
-	if (dst->kind == TYPEBOOL) {
+	if (dst->kind == TYPEBOOL || dst->kind == TYPEENUM && dst->base->kind == TYPEBOOL) {
 		class = 'w';
 		if (src->prop & PROPINT) {
 			r = mkintconst(0);
@@ -954,6 +954,11 @@ funcload(struct func *f, struct type *t, enum typequal tq, struct lvalue lval)
 	case TYPEUNION:
 	case TYPEARRAY:
 		return lval.addr;
+	case TYPENULLPTR:
+		/* The value is null, whatever the object holds (6.3.2.1). */
+		if (!(tq & QUALVOLATILE))
+			return mkintconst(0);
+		break;
 	}
 	qt = qbetype(t);
 	v = funcinstmem(f, tq & QUALVOLATILE ? volatileop(qt.load) : qt.load,
@@ -1262,7 +1267,7 @@ funcexpr(struct func *f, struct expr *e)
 		break;
 	case EXPRCONST:
 		t = e->type;
-		if (t->prop & PROPINT || t->kind == TYPEPOINTER)
+		if (t->prop & PROPINT || t->kind == TYPEPOINTER || t->kind == TYPENULLPTR)
 			return mkintconst(e->u.constant.u);
 		assert(t->prop & PROPFLOAT);
 		return mkfltconst(t->size == 4 ? VALUE_FLTCONST : VALUE_DBLCONST, e->u.constant.f);

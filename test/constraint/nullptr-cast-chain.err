@@ -1,0 +1,1 @@
+error: cast of nullptr_t must be to void, bool, or pointer type
